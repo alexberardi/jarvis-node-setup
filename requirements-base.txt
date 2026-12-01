@@ -14,7 +14,7 @@ pydantic
 python-dotenv
 fastapi>=0.143.3
 uvicorn>=0.54.0
-packaging>=26.3
+packaging>=26.4
 pytz
 tqdm
 pyyaml
