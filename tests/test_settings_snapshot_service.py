@@ -1334,3 +1334,25 @@ class TestAgentUserScopedSecrets:
         entry = snapshot["agents"][0]
         assert entry["unconfigured"] is True
         assert entry["secrets"][0]["is_set"] is True
+
+
+class TestSecretShowWhen:
+    """show_when on a JarvisSecret reaches the snapshot entry (mobile hides the field otherwise)."""
+
+    @patch("services.settings_snapshot_service.get_secret_value", return_value=None)
+    def test_show_when_passed_through_and_absent_when_unset(self, _mock_get):
+        from jarvis_command_sdk import JarvisSecret
+
+        from services.settings_snapshot_service import _build_secrets_list
+
+        secrets = [
+            JarvisSecret("IMAP_HOST", "host", "integration", "string",
+                         show_when={"EMAIL_PROVIDER": ["imap"]}),
+            JarvisSecret("EMAIL_PROVIDER", "provider", "integration", "string"),
+        ]
+        entries = _build_secrets_list(
+            secrets, include_values=False, user_id=None, log_ctx={}, errors=[]
+        )
+
+        assert entries[0]["show_when"] == {"EMAIL_PROVIDER": ["imap"]}
+        assert "show_when" not in entries[1]

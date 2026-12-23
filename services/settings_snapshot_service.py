@@ -107,6 +107,8 @@ def _build_secrets_list(
                 entry["enum_values"] = secret.enum_values
             if getattr(secret, "presets", None):
                 entry["presets"] = secret.presets
+            if getattr(secret, "show_when", None):
+                entry["show_when"] = secret.show_when
             if value:
                 if honor_include_values:
                     if not secret.is_sensitive or include_values:
