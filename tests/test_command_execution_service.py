@@ -88,6 +88,8 @@ def mock_deps():
 
         mock_client = MagicMock()
         mock_client_cls.return_value = mock_client
+        # (None, None) = server asks for the blocking send_tool_results path
+        mock_client.send_tool_results_stream.return_value = (None, None)
 
         yield {
             "config": mock_config,
@@ -223,7 +225,7 @@ class TestProcessVoiceCommand:
 
         # Server returns tool_calls, then a response after tool results
         tool_call = _make_tool_call("chat", '{"message": "hi"}')
-        mock_deps["client"].send_command.return_value = _make_tool_calls_response([tool_call])
+        mock_deps["client"].send_command_unified.return_value = ("control", _make_tool_calls_response([tool_call]))
         mock_deps["client"].send_tool_results.return_value = _make_final_response("Hey there!")
         mock_deps["client"].start_conversation.return_value = True
 
@@ -241,7 +243,7 @@ class TestProcessVoiceCommand:
         """Direct answer from LLM (no tool calls) should have wait_for_input=False."""
         service = CommandExecutionService()
 
-        mock_deps["client"].send_command.return_value = _make_final_response("Sure thing!")
+        mock_deps["client"].send_command_unified.return_value = ("control", _make_final_response("Sure thing!"))
         mock_deps["client"].start_conversation.return_value = True
 
         result = service.process_voice_command("what's 2+2")
@@ -254,7 +256,7 @@ class TestProcessVoiceCommand:
         """Error results don't include wait_for_input/clear_history."""
         service = CommandExecutionService()
 
-        mock_deps["client"].send_command.return_value = None
+        mock_deps["client"].send_command_unified.return_value = ("error", "server unavailable")
         mock_deps["client"].start_conversation.return_value = True
 
         result = service.process_voice_command("hello")
@@ -275,7 +277,7 @@ class TestProcessVoiceCommand:
         mock_deps["discovery"].get_command.return_value = mock_command
 
         tool_call = _make_tool_call("get_device_status", '{"entity_id": "light.office"}')
-        mock_deps["client"].send_command.return_value = _make_tool_calls_response([tool_call])
+        mock_deps["client"].send_command_unified.return_value = ("control", _make_tool_calls_response([tool_call]))
         mock_deps["client"].send_tool_results.return_value = _make_final_response("The light is on.")
         mock_deps["client"].start_conversation.return_value = True
 
@@ -291,7 +293,7 @@ class TestProcessVoiceCommand:
         """Result always contains success, message, conversation_id."""
         service = CommandExecutionService()
 
-        mock_deps["client"].send_command.return_value = _make_final_response("Done.")
+        mock_deps["client"].send_command_unified.return_value = ("control", _make_final_response("Done."))
         mock_deps["client"].start_conversation.return_value = True
 
         result = service.process_voice_command("test")

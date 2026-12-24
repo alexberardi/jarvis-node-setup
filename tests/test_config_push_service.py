@@ -36,9 +36,9 @@ def _encrypt_config(
 
     Returns (ciphertext_b64url, nonce_b64url, tag_b64url).
     """
-    # Mobile: base64url(JSON.stringify(configData)) → plaintext
-    json_bytes = json.dumps(config_data).encode("utf-8")
-    plaintext = base64.urlsafe_b64encode(json_bytes)  # bytes
+    # Mobile passes base64url(JSON) to its native bridge, which decodes it
+    # before AES, so the GCM plaintext is the raw JSON bytes.
+    plaintext = json.dumps(config_data).encode("utf-8")
 
     aad = f"{node_id}:{config_type}".encode("utf-8")
     nonce = os.urandom(12)
@@ -192,9 +192,10 @@ class TestDispatchConfig:
 
         mock_family.store_auth_values.assert_called_once_with(config_data)
 
+    @patch("services.secret_service.get_secret_scope", return_value=None)
     @patch("services.secret_service.set_secret")
     def test_dispatch_non_auth_stores_secrets(
-        self, mock_set_secret: MagicMock
+        self, mock_set_secret: MagicMock, _mock_scope: MagicMock
     ) -> None:
         config_data = {"volume": "75", "led_brightness": "50"}
         _dispatch_config("settings:display", config_data)
