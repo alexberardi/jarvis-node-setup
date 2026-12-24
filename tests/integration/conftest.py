@@ -16,26 +16,35 @@ def pytest_configure(config):
     We use this to mock modules that have native/external dependencies
     before pytest tries to import test files.
     """
+    # Every stub below is installed only when the real module can't import:
+    # this hook is session-wide, so a MagicMock here is what every other test
+    # file imports too (a shared mock JarvisLogger broke the wake tests).
+
     # Mock db module (requires pysqlcipher3 native compilation)
-    if 'db' not in sys.modules:
+    try:
+        import db  # noqa: F401
+    except ImportError:
         mock_db = MagicMock()
         mock_db.SessionLocal = MagicMock()
         sys.modules['db'] = mock_db
 
     # Mock secret_service (imports db)
-    if 'services.secret_service' not in sys.modules:
+    try:
+        import services.secret_service  # noqa: F401
+    except ImportError:
         mock_secret_service = MagicMock()
         mock_secret_service.get_secret_value = MagicMock(return_value=None)
         sys.modules['services.secret_service'] = mock_secret_service
 
     # Mock jarvis_log_client (external package)
-    if 'jarvis_log_client' not in sys.modules:
+    try:
+        import jarvis_log_client  # noqa: F401
+    except ImportError:
         mock_logger = MagicMock()
         mock_logger.JarvisLogger = MagicMock(return_value=MagicMock())
         sys.modules['jarvis_log_client'] = mock_logger
 
-    # Mock repositories only when the real package can't import: a MagicMock
-    # here is session-wide and breaks every later `repositories.<x>` import.
+    # Mock repositories (breaks every later `repositories.<x>` import)
     try:
         import repositories.command_data_repository  # noqa: F401
     except ImportError:
