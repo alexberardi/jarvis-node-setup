@@ -139,7 +139,7 @@ class TestBuildSnapshot:
         mock_service.get_all_commands.return_value = {"get_weather": cmd}
         mock_discovery.return_value = mock_service
 
-        mock_get_secret.side_effect = lambda key, scope: "abc123" if key == "API_KEY" else None
+        mock_get_secret.side_effect = lambda key, scope, **kw: "abc123" if key == "API_KEY" else None
 
         snapshot = build_snapshot()
 
@@ -1037,10 +1037,8 @@ class TestEncryptSnapshot:
         aad = f"{node_id}:settings:snapshot".encode("utf-8")
 
         aesgcm = AESGCM(k2_raw)
-        plaintext_b64url = aesgcm.decrypt(nonce, ct + tag, aad).decode("utf-8")
-
-        # Decode the base64url-encoded JSON
-        plaintext_json = _b64url_decode(plaintext_b64url)
+        # The GCM plaintext is raw JSON (the mobile native bridge contract)
+        plaintext_json = aesgcm.decrypt(nonce, ct + tag, aad)
         decrypted = json.loads(plaintext_json)
 
         assert decrypted == snapshot

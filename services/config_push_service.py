@@ -111,8 +111,9 @@ def _decrypt_config(
 ) -> dict[str, str]:
     """AES-256-GCM decrypt with K2.
 
-    Mobile encrypts: base64url(JSON.stringify(configData)) → AES-256-GCM → ciphertext + tag.
-    So after GCM decrypt we get base64url-encoded JSON, which we decode then parse.
+    Mobile hands base64url(JSON.stringify(configData)) to its native crypto
+    module, which base64url-decodes it before AES-256-GCM, so after GCM
+    decrypt we get raw JSON bytes, which we parse.
 
     Args:
         ciphertext_b64: Base64url-encoded ciphertext (may lack padding).
