@@ -387,12 +387,17 @@ class TestMQTTReconnect:
             mock_fetch.assert_not_called()
             mock_client.username_pw_set.assert_called_once_with("jarvis", "existingpw")
 
-    def test_start_mqtt_listener_gives_up_after_max_retries(self):
-        """After all retries fail, should return without calling loop_forever."""
+    def test_start_mqtt_listener_stops_retrying_on_shutdown(self):
+        """Connect retries until shutdown, then returns without calling loop_forever."""
         from scripts.mqtt_tts_listener import start_mqtt_listener
 
+        import scripts.mqtt_tts_listener as listener
         mock_client = MagicMock()
         mock_client.connect.side_effect = ConnectionRefusedError("refused")
+        # The connect loop retries until shutdown; signal shutdown on the 5th backoff wait.
+        stop = MagicMock()
+        stop.is_set.return_value = False
+        stop.wait.side_effect = lambda timeout: mock_client.connect.call_count >= 5
 
         with patch("scripts.mqtt_tts_listener.mqtt.Client", return_value=mock_client), \
              patch("scripts.mqtt_tts_listener.get_mqtt_config", return_value={
@@ -403,7 +408,8 @@ class TestMQTTReconnect:
              }), \
              patch("scripts.mqtt_tts_listener.fetch_and_persist_mqtt_credentials",
                    return_value=(None, None)), \
-             patch("scripts.mqtt_tts_listener.time.sleep"):
+             patch("scripts.mqtt_tts_listener.time.sleep"), \
+             patch.object(listener, "_shutdown_event", stop):
 
             start_mqtt_listener(MagicMock())
 
