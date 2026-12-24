@@ -34,8 +34,11 @@ def pytest_configure(config):
         mock_logger.JarvisLogger = MagicMock(return_value=MagicMock())
         sys.modules['jarvis_log_client'] = mock_logger
 
-    # Mock repositories (imports sqlalchemy for db operations)
-    if 'repositories' not in sys.modules:
+    # Mock repositories only when the real package can't import: a MagicMock
+    # here is session-wide and breaks every later `repositories.<x>` import.
+    try:
+        import repositories.command_data_repository  # noqa: F401
+    except ImportError:
         mock_repo = MagicMock()
         sys.modules['repositories'] = mock_repo
         sys.modules['repositories.command_data_repository'] = mock_repo
