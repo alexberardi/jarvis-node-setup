@@ -31,5 +31,5 @@ pydantic
 dotenv
 fastapi>=0.143.3
 uvicorn>=0.54.0
-packaging>=26.3
+packaging>=26.4
 jarvis-log-client @ git+https://github.com/alexberardi/jarvis-log-client.git@c2f8e82
