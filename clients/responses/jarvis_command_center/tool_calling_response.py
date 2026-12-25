@@ -63,6 +63,7 @@ class RequestInformationResponse(BaseModel):
     """Request information from the API response"""
     voice_command: str
     conversation_id: str
+    content_filter: Optional[str] = None  # "no_explicit" on a child's turn
 
 
 class ToolCallingResponse(BaseModel):
