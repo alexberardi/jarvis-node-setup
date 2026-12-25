@@ -130,6 +130,8 @@ class CommandExecutionService:
         self.command_discovery = get_command_discovery_service()
         self.client = JarvisCommandCenterClient(self.command_center_url)
         self._conversation_users: OrderedDict[str, int | None] = OrderedDict()
+        # What the CC says the speaker may be served, per conversation (latest response wins).
+        self._conversation_filters: OrderedDict[str, str | None] = OrderedDict()
         # Most-recently surfaced referenceable items (node-level, latest wins):
         # {ref_id: {"owner", "label", "attrs", "actions"}} + a monotonic stamp.
         self._recent_items: Dict[str, Dict[str, Any]] = {}
@@ -142,6 +144,13 @@ class CommandExecutionService:
         self._conversation_users[conversation_id] = user_id
         while len(self._conversation_users) > _MAX_CONVERSATION_USERS:
             self._conversation_users.popitem(last=False)
+
+    def _track_content_filter(self, conversation_id: str, response: ToolCallingResponse) -> None:
+        info = response.request_information
+        self._conversation_filters[conversation_id] = info.content_filter if info else None
+        self._conversation_filters.move_to_end(conversation_id)
+        while len(self._conversation_filters) > _MAX_CONVERSATION_USERS:
+            self._conversation_filters.popitem(last=False)
 
     def _record_referenceable_items(self, owner: str, items: Any) -> None:
         """Remember the items a command/agent just surfaced (node-level, latest wins).
@@ -802,6 +811,7 @@ class CommandExecutionService:
             logger.debug("Processing iteration", iteration=iteration, stop_reason=response.stop_reason)
 
             if response.requires_tool_execution():
+                self._track_content_filter(conversation_id, response)
                 # Detect retry loop: if the LLM is calling the exact same
                 # tool with the exact same arguments, it's stuck.
                 current_signature = self._get_tool_signature(response.tool_calls)
@@ -1022,6 +1032,7 @@ class CommandExecutionService:
                         is_validation_response=False,
                         user_id=user_id,
                         home_context=Config.get_dict("home_context"),
+                        content_filter=self._conversation_filters.get(conversation_id),
                     )
 
                     from jarvis_command_sdk.context import set_current_user_id
@@ -1171,6 +1182,7 @@ class CommandExecutionService:
             is_validation_response=False,
             user_id=user_id,
             home_context=Config.get_dict("home_context"),
+            content_filter=self._conversation_filters.get(conversation_id),
         )
 
         from jarvis_command_sdk.context import set_current_user_id

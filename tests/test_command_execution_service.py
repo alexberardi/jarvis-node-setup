@@ -573,3 +573,69 @@ class TestBuildSecrets:
 
             mock_get.assert_called_once_with("USER_TOKEN", "user", user_id=None)
             assert result == {}
+
+
+# ---------- content_filter (child speaker) ----------
+
+
+def _child_tool_calls_response(tool_calls, content_filter="no_explicit"):
+    return ToolCallingResponse.model_validate({
+        "stop_reason": "tool_calls",
+        "tool_calls": [tc.model_dump() for tc in tool_calls],
+        "request_information": {
+            "voice_command": "x", "conversation_id": "c", "content_filter": content_filter,
+        },
+    })
+
+
+class TestContentFilter:
+    def _service_with_command(self, mock_deps):
+        service = CommandExecutionService()
+        mock_command = MagicMock()
+        mock_command.execute.return_value = CommandResponse(
+            context_data={}, success=True, wait_for_input=False,
+        )
+        mock_deps["discovery"].get_command.return_value = mock_command
+        mock_deps["client"].send_tool_results.return_value = _make_final_response("Done")
+        mock_deps["client"].start_conversation.return_value = True
+        return service, mock_command
+
+    def test_model_keeps_content_filter(self):
+        resp = _child_tool_calls_response([_make_tool_call("x")])
+        assert resp.request_information.content_filter == "no_explicit"
+
+    def test_child_voice_command_reaches_command_with_filter(self, mock_deps):
+        service, cmd = self._service_with_command(mock_deps)
+        mock_deps["client"].send_command_unified.return_value = (
+            "control", _child_tool_calls_response([_make_tool_call("play_music")]),
+        )
+        service.process_voice_command("play a song")
+        assert cmd.execute.call_args[0][0].content_filter == "no_explicit"
+
+    def test_adult_voice_command_has_no_filter(self, mock_deps):
+        service, cmd = self._service_with_command(mock_deps)
+        mock_deps["client"].send_command_unified.return_value = (
+            "control", _make_tool_calls_response([_make_tool_call("play_music")]),
+        )
+        service.process_voice_command("play a song")
+        assert cmd.execute.call_args[0][0].content_filter is None
+
+    def test_child_continue_reaches_command_with_filter(self, mock_deps):
+        service, cmd = self._service_with_command(mock_deps)
+        mock_deps["client"].send_command.return_value = _child_tool_calls_response(
+            [_make_tool_call("play_music")]
+        )
+        service.continue_conversation("conv-1", "another one")
+        assert cmd.execute.call_args[0][0].content_filter == "no_explicit"
+
+    def test_adult_turn_after_child_clears_filter(self, mock_deps):
+        service, cmd = self._service_with_command(mock_deps)
+        mock_deps["client"].send_command.return_value = _child_tool_calls_response(
+            [_make_tool_call("play_music")]
+        )
+        service.continue_conversation("conv-1", "another one")
+        mock_deps["client"].send_command.return_value = _make_tool_calls_response(
+            [_make_tool_call("play_music", call_id="tc-2")]
+        )
+        service.continue_conversation("conv-1", "now me")
+        assert cmd.execute.call_args[0][0].content_filter is None

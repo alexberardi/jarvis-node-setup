@@ -15,7 +15,7 @@ dependencies = [
     # list[JarvisImage] and to_openai_tool_schema() emits the
     # "x-jarvis-type": "image" marker. (>=0.4.1 was the command-data
     # create-verb used by _op_create.)
-    "jarvis-command-sdk>=0.13.0",
+    "jarvis-command-sdk>=0.35.0",
 ]
 
 [tool.setuptools.packages.find]
